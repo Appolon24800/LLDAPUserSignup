@@ -194,7 +194,7 @@ describe("wizard flow", () => {
 
     expect(document.querySelector("video")).toHaveAttribute(
       "src",
-      "/signup/assets/help/login-en.mp4",
+      "/signup/assets/help/login-en.mp4#t=0.1",
     );
 
     // setup() keeps its clipboard stub in place after the click.

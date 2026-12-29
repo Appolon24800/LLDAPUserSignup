@@ -136,11 +136,12 @@ export function SuccessScreen({
         <details className="login-help">
           <summary>{t("success.howToLogIn")}</summary>
           <video
-            src={loginVideoUrl.replace("{lang}", language)}
+            // The time offset makes Safari show a frame before playback.
+            src={`${loginVideoUrl.replace("{lang}", language)}#t=0.1`}
             controls
             muted
             playsInline
-            preload="none"
+            preload="metadata"
           />
         </details>
       )}
