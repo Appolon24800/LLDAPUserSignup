@@ -101,7 +101,9 @@ def create_app(config: Config | None = None) -> Flask:
 def _register_error_handlers(app: Flask) -> None:
     @app.errorhandler(ApiError)
     def handle_api_error(err: ApiError):
-        return error_response(err.code, err.message, err.status, err.field_errors, err.headers)
+        return error_response(
+            err.code, err.message, err.status, err.field_errors, err.headers, err.redirect_url
+        )
 
     @app.errorhandler(HTTPException)
     def handle_http_exception(err: HTTPException):

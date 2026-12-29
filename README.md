@@ -128,14 +128,19 @@ name>` to the admin chats. Set `PLATFORM_NAME` to brand both that message
 and the user-facing success screen ("<Platform> account created"). Sends
 are fire-and-forget — a Telegram outage never affects signups.
 
-**PocketID sync**: when `POCKETID_URL` and `POCKETID_API_KEY` (an admin API
-key created in PocketID's admin UI) are set, every successful registration
-also asks PocketID to re-sync its LDAP users, so the new user can log in
-through PocketID within seconds instead of waiting for the hourly scheduled
-sync. The trigger is fire-and-forget — a PocketID outage never affects
-signups, and the hourly sync picks up the user regardless. Setting only one
-of the two variables makes the backend refuse to start (fail-fast on
-misconfiguration).
+**PocketID**: when `POCKETID_URL` and `POCKETID_API_KEY` (an admin API key
+created in PocketID's admin UI) are set, every successful registration asks
+PocketID to re-sync its LDAP users, so the new user can log in there at once
+instead of after the hourly sync. The final screen then offers to set up a
+passkey: a one-time PocketID link, valid for 16 minutes, that signs the new
+user in and opens the page where they add it. The link is only issued for an
+account that came from LLDAP, is not an administrator and has no passkey.
+A PocketID outage never fails a signup; the final screen just has no passkey
+button. Setting only one of the two variables makes the backend refuse to
+start.
+
+**Final screen**: it shows the username to log in with, a link to
+`REDIRECT_URL`, and the video at `LOGIN_VIDEO_URL` when it is set.
 
 ## Security model
 

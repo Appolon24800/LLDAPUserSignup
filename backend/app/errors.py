@@ -42,6 +42,7 @@ class ApiError(Exception):
         status: int = 400,
         field_errors: dict[str, str] | None = None,
         headers: dict[str, str] | None = None,
+        redirect_url: str = "",
     ) -> None:
         super().__init__(message)
         self.code = code
@@ -49,6 +50,7 @@ class ApiError(Exception):
         self.status = status
         self.field_errors = field_errors
         self.headers = headers
+        self.redirect_url = redirect_url
 
 
 def error_response(
@@ -57,10 +59,13 @@ def error_response(
     status: int = 400,
     field_errors: dict[str, str] | None = None,
     headers: dict[str, str] | None = None,
+    redirect_url: str = "",
 ) -> tuple[Any, int] | tuple[Any, int, dict[str, str]]:
     body: dict[str, Any] = {"error": {"code": code, "message": message}}
     if field_errors:
         body["error"]["field_errors"] = field_errors
+    if redirect_url:
+        body["error"]["redirect_url"] = redirect_url
     if headers:
         return jsonify(body), status, headers
     return jsonify(body), status

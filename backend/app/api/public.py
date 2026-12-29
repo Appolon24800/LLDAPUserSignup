@@ -20,7 +20,7 @@ from ..images import ImageRejected, process_photo
 from ..ldap_service import LdapServiceError, UserAlreadyExistsError
 from ..limiter import limiter
 from ..notifier import notify_account_created
-from ..pocketid import trigger_ldap_sync
+from ..pocketid import create_passkey_link
 from ..validation import (
     split_full_name,
     validate_email,
@@ -77,7 +77,9 @@ def _code_error(status: str) -> ApiError:
     code, message = _CODE_STATUS_TO_ERROR.get(
         status, (ErrorCode.INVALID_CODE, "Unknown registration code")
     )
-    return ApiError(code, message, 400)
+    # Someone who reopens their own used link needs the way to the login page.
+    redirect_url = _cfg().redirect_url if status == "used" else ""
+    return ApiError(code, message, 400, redirect_url=redirect_url)
 
 
 @blp.post("/validate-code")
@@ -109,6 +111,7 @@ def validate_code():
             "expires_at": expires,
             "platform_name": _cfg().platform_name,
             "redirect_url": _cfg().redirect_url,
+            "login_video_url": _cfg().login_video_url,
         }
     )
 
@@ -243,9 +246,9 @@ def register():
         ) from err
 
     _lockout().reset(request.remote_addr or "unknown")
-    trigger_ldap_sync(_cfg())
     notify_account_created(_cfg(), display_name=full_name)
-    return jsonify({"username": username, "created": True}), 201
+    passkey_url = create_passkey_link(_cfg(), username)
+    return jsonify({"username": username, "created": True, "passkey_url": passkey_url}), 201
 
 
 def _cleanup_user(username: str) -> None:

@@ -65,6 +65,15 @@ def test_redirect_url_optional_and_validated():
         Config.from_env(ENV | {"REDIRECT_URL": "ftp://x"})
 
 
+def test_login_video_url_optional_and_validated():
+    path = "/signup/assets/help/login-{lang}.mp4"
+    assert Config.from_env(ENV | {"LOGIN_VIDEO_URL": path}).login_video_url == path
+    assert Config.from_env(ENV).login_video_url == ""
+    for bad in ("https://x.example.com/a.mp4", "//x.example.com/a.mp4", "a.mp4", "/a.mp4?x={y}"):
+        with pytest.raises(ConfigError, match="LOGIN_VIDEO_URL"):
+            Config.from_env(ENV | {"LOGIN_VIDEO_URL": bad})
+
+
 def test_pocketid_optional_and_validated():
     both = {"POCKETID_URL": "https://id.example.com", "POCKETID_API_KEY": "pid-test-key"}
     cfg = Config.from_env(ENV | both)

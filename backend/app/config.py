@@ -17,6 +17,8 @@ _RATE_LIMIT_RE = re.compile(r"^\d+\s+per\s+(second|minute|hour|day)$", re.IGNORE
 _ORIGIN_RE = re.compile(r"^https?://[A-Za-z0-9.\-]+(?::\d+)?$")
 # Subpaths in BASE_URL (e.g. https://host/signup) — link-safe characters only.
 _BASE_PATH_RE = re.compile(r"^[A-Za-z0-9._~/-]*$")
+# A path on the signup host: the bundled nginx CSP only allows same-origin media.
+_LOGIN_VIDEO_RE = re.compile(r"^/(?!/)(?:[A-Za-z0-9._~/-]|\{lang\})+$")
 
 # Arbitrary floor for generated secrets: 32 chars of base64 ≈ 190 bits.
 _MIN_SECRET_LENGTH = 32
@@ -100,16 +102,19 @@ class Config:
     # Optional: shown to users ("<Platform> account created") and used in
     # Telegram registration notifications. Empty = generic wording.
     platform_name: str = ""
-    # Optional: absolute URL the success screen redirects to after a 5s
-    # countdown (empty = stay on the success screen).
+    # Optional: absolute URL the final screen links to (empty = no link).
     redirect_url: str = ""
+    # Optional: path of a login video on the signup host, shown on the final
+    # screen. "{lang}" becomes the interface language (en, fr).
+    login_video_url: str = ""
     # Optional: when both are set, the backend messages the admin chats on
     # every successful registration (same token/IDs as the bot service).
     telegram_bot_token: str = ""
     telegram_admin_ids: frozenset[int] = frozenset()
     # Optional: when both are set, the backend asks PocketID to re-sync its
     # LDAP users right after a successful registration (PocketID otherwise
-    # only syncs on startup and hourly). The key is an admin API key created
+    # only syncs on startup and hourly) and gives the new user a one-time
+    # link to add a passkey. The key is an admin API key created
     # in PocketID at /settings/admin/api-keys.
     pocketid_url: str = ""
     pocketid_api_key: str = ""
@@ -178,6 +183,13 @@ class Config:
                     f"REDIRECT_URL must be an absolute http(s) URL, got {redirect_url!r}"
                 )
 
+        login_video_url = env.get("LOGIN_VIDEO_URL", "").strip()
+        if login_video_url and not _LOGIN_VIDEO_RE.fullmatch(login_video_url):
+            raise ConfigError(
+                "LOGIN_VIDEO_URL must be an absolute path on the signup host, "
+                f"got {login_video_url!r}"
+            )
+
         pocketid_url = env.get("POCKETID_URL", "").strip().rstrip("/")
         if pocketid_url:
             parsed = urlparse(pocketid_url)
@@ -224,6 +236,7 @@ class Config:
             proxy_trusted_count=_int_in_range(env, "PROXY_TRUSTED_COUNT", 1, 0, 10),
             platform_name=platform_name,
             redirect_url=redirect_url,
+            login_video_url=login_video_url,
             telegram_bot_token=env.get("TELEGRAM_BOT_TOKEN", "").strip(),
             telegram_admin_ids=notify_ids,
             ldap_ca_cert=ldap_ca_cert,

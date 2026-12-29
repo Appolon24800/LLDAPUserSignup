@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import io
 
+import pytest
+
+from app import create_app
 from app.limiter import limiter
-from tests.conftest import VALID_FORM
+from tests.conftest import VALID_FORM, make_config
 
 
 def post_json(client, path, payload):
@@ -33,6 +36,20 @@ def test_validate_code_unknown(client):
     res = post_json(client, "/api/v1/validate-code", {"code": "garbage"})
     assert res.status_code == 400
     assert res.get_json()["error"]["code"] == "invalid_code"
+
+
+@pytest.mark.parametrize("status", ["used", "revoked"])
+def test_only_a_used_code_links_to_the_login_page(tmp_path, status):
+    app = create_app(make_config(tmp_path, redirect_url="https://portal.example.com"))
+    store = app.extensions["code_store"]
+    code = store.create(("family",), created_by="123")
+    if status == "used":
+        store.claim(code, "alice")
+    else:
+        store.revoke(code)
+    res = post_json(app.test_client(), "/api/v1/validate-code", {"code": code})
+    expected = "https://portal.example.com" if status == "used" else None
+    assert res.get_json()["error"].get("redirect_url") == expected
 
 
 def test_validate_code_missing(client):
@@ -89,15 +106,20 @@ def test_register_happy_path(client, fake_ldap, code, monkeypatch):
         "notify_account_created",
         lambda cfg, display_name: notifications.append(display_name),
     )
-    syncs = []
+    passkey_url = "https://id.example.com/lc/ABC?redirect=/settings/account"
+    linked = []
     monkeypatch.setattr(
         public,
-        "trigger_ldap_sync",
-        lambda cfg: syncs.append(cfg),
+        "create_passkey_link",
+        lambda cfg, username: linked.append(username) or passkey_url,
     )
     res = register(client, code)
     assert res.status_code == 201
-    assert res.get_json() == {"username": "alice", "created": True}
+    assert res.get_json() == {
+        "username": "alice",
+        "created": True,
+        "passkey_url": passkey_url,
+    }
     created = fake_ldap.created[0]
     assert created["username"] == "alice"
     assert created["first_name"] == "Alice"
@@ -105,7 +127,7 @@ def test_register_happy_path(client, fake_ldap, code, monkeypatch):
     assert created["display_name"] == "Alice Smith"
     assert fake_ldap.group_adds == [("alice", ["family"])]
     assert notifications == ["Alice Smith"]  # display name, not username
-    assert len(syncs) == 1  # PocketID sync triggered exactly once, with the app config
+    assert linked == ["alice"]
     # Code is single-use now.
     assert post_json(client, "/api/v1/validate-code", {"code": code}).status_code == 400
 
@@ -202,18 +224,18 @@ def test_register_ldap_create_failure_reverts_code(client, fake_ldap, code):
 def test_register_group_failure_deletes_user_and_reverts(client, fake_ldap, code, monkeypatch):
     from app.api import public
 
-    syncs = []
+    linked = []
     monkeypatch.setattr(
         public,
-        "trigger_ldap_sync",
-        lambda cfg: syncs.append(cfg),
+        "create_passkey_link",
+        lambda cfg, username: linked.append(username) or "",
     )
     fake_ldap.fail_groups = True
     res = register(client, code)
     assert res.status_code == 502
     assert fake_ldap.deleted == ["alice"]  # half-created user removed
     assert post_json(client, "/api/v1/validate-code", {"code": code}).status_code == 200
-    assert syncs == []  # PocketID sync must not fire on failure
+    assert linked == []  # PocketID sync must not fire on failure
 
 
 def test_register_rejects_bad_photo(client, code):

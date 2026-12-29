@@ -41,9 +41,10 @@ services:
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-2}
       PLATFORM_NAME: ${PLATFORM_NAME:-}
       REDIRECT_URL: ${REDIRECT_URL:-}
+      LOGIN_VIDEO_URL: ${LOGIN_VIDEO_URL:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
       TELEGRAM_ADMIN_IDS: ${TELEGRAM_ADMIN_IDS}
-      # Optional: trigger PocketID's LDAP sync after each registration.
+      # Optional: sync PocketID after each registration and offer a passkey.
       POCKETID_URL: ${POCKETID_URL:-}
       POCKETID_API_KEY: ${POCKETID_API_KEY:-}
     volumes:
