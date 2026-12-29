@@ -6,6 +6,7 @@ import ProgressDots from "./components/ProgressDots";
 import {
   CheckingScreen,
   CodeErrorScreen,
+  CreatingScreen,
   FailureScreen,
   SuccessScreen,
 } from "./components/screens";
@@ -19,12 +20,12 @@ import { suggestUsername, validateConfirm, validatePassword } from "./validation
 
 type Phase =
   | { name: "checking-code" }
-  | { name: "code-error"; errorCode: string }
+  | { name: "code-error"; errorCode: string; redirectUrl?: string }
   | { name: "identity" }
   | { name: "password" }
   | { name: "photo" }
   | { name: "submitting" }
-  | { name: "success"; username: string }
+  | { name: "success"; username: string; passkeyUrl: string }
   | { name: "failure"; errorCode: string };
 
 const STEP_LABEL_KEYS = ["steps.code", "steps.identity", "steps.password", "steps.photo"];
@@ -55,6 +56,7 @@ export default function App() {
   const [code, setCode] = useState<string | null>(null);
   const [platform, setPlatform] = useState("");
   const [redirectUrl, setRedirectUrl] = useState("");
+  const [loginVideoUrl, setLoginVideoUrl] = useState("");
   const [identity, setIdentity] = useState<Identity>(EMPTY_IDENTITY);
   const [usernameEdited, setUsernameEdited] = useState(false);
   const [password, setPassword] = useState("");
@@ -78,13 +80,15 @@ export default function App() {
           setCode(codeParam);
           setPlatform(result.platform_name ?? "");
           setRedirectUrl(result.redirect_url ?? "");
+          setLoginVideoUrl(result.login_video_url ?? "");
           setPhase({ name: "identity" });
         }
       })
       .catch((err) => {
         if (cancelled) return;
         const errorCode = err instanceof ApiError ? err.code : "unknown";
-        setPhase({ name: "code-error", errorCode });
+        const loginUrl = err instanceof ApiError ? err.redirectUrl : undefined;
+        setPhase({ name: "code-error", errorCode, redirectUrl: loginUrl });
       });
     return () => {
       cancelled = true;
@@ -95,7 +99,7 @@ export default function App() {
     if (!code) return;
     setPhase({ name: "submitting" });
     try {
-      const username = await register(
+      const { username, passkeyUrl } = await register(
         {
           code,
           username: identity.username,
@@ -105,7 +109,7 @@ export default function App() {
         },
         photo,
       );
-      setPhase({ name: "success", username });
+      setPhase({ name: "success", username, passkeyUrl });
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.fieldErrors) {
@@ -126,13 +130,17 @@ export default function App() {
   return (
     <div className="shell">
       {phase.name === "checking-code" && <CheckingScreen />}
-      {phase.name === "code-error" && <CodeErrorScreen errorCode={phase.errorCode} />}
-      {phase.name === "submitting" && <CheckingScreen />}
+      {phase.name === "code-error" && (
+        <CodeErrorScreen errorCode={phase.errorCode} redirectUrl={phase.redirectUrl} />
+      )}
+      {phase.name === "submitting" && <CreatingScreen />}
       {phase.name === "success" && (
         <SuccessScreen
-          displayName={identity.fullName}
+          username={phase.username}
           platform={platform}
+          passkeyUrl={phase.passkeyUrl || undefined}
           redirectUrl={redirectUrl || undefined}
+          loginVideoUrl={loginVideoUrl || undefined}
         />
       )}
       {phase.name === "failure" && (

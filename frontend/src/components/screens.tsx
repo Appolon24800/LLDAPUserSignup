@@ -1,59 +1,105 @@
-import { Check, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, Copy, Fingerprint, X } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+
+function Spinner({ label }: { label: string }) {
+  return (
+    <div className="screen fade-in" role="status">
+      <div className="spinner" aria-hidden />
+      <p>{label}</p>
+    </div>
+  );
+}
 
 /** Full-screen spinner while the invitation code is being checked. */
 export function CheckingScreen() {
   const { t } = useTranslation();
-  return (
-    <div className="screen fade-in" role="status">
-      <div className="spinner" aria-hidden />
-      <p>{t("code.checking")}</p>
-    </div>
-  );
+  return <Spinner label={t("code.checking")} />;
 }
 
-/** Error screen for an invalid/missing/expired invitation code. */
-export function CodeErrorScreen({ errorCode }: { errorCode: string }) {
+/** Full-screen spinner while the account is being created. */
+export function CreatingScreen() {
   const { t } = useTranslation();
-  const known = t(`errors.${errorCode}`, { defaultValue: "" }) !== "";
-  return (
-    <div className="screen fade-in">
-      <div className="screen-icon err">
-        <X strokeWidth={3} aria-hidden />
-      </div>
-      <h2>{t("failure.title")}</h2>
-      <p>{known ? t(`errors.${errorCode}`) : t("errors.unknown")}</p>
-    </div>
-  );
+  return <Spinner label={t("code.creating")} />;
 }
 
-const REDIRECT_DELAY_SECONDS = 5;
-
-/** Final success screen: platform-prefixed title, display name welcome,
- * optional link + delayed redirect to the configured destination. */
-export function SuccessScreen({
-  displayName,
-  platform,
+/** Error screen for an invalid/missing/expired invitation code. A used one
+ * links to the login page: its owner usually already has an account. */
+export function CodeErrorScreen({
+  errorCode,
   redirectUrl,
 }: {
-  displayName: string;
-  platform: string;
+  errorCode: string;
   redirectUrl?: string;
 }) {
   const { t } = useTranslation();
-  const title = platform ? t("success.titlePlatform", { platform }) : t("success.title");
-  const [seconds, setSeconds] = useState(REDIRECT_DELAY_SECONDS);
+  const known = t(`errors.${errorCode}`, { defaultValue: "" }) !== "";
+  const used = errorCode === "code_used";
+  return (
+    <div className="screen fade-in">
+      <div className="screen-icon err">
+        {used ? <Check strokeWidth={3} aria-hidden /> : <X strokeWidth={3} aria-hidden />}
+      </div>
+      <h2>{t(used ? "failure.usedTitle" : "failure.title")}</h2>
+      <p>{known ? t(`errors.${errorCode}`) : t("errors.unknown")}</p>
+      {redirectUrl && (
+        <a className="btn primary" href={redirectUrl}>
+          {t("buttons.logIn")}
+        </a>
+      )}
+    </div>
+  );
+}
 
-  useEffect(() => {
-    if (!redirectUrl) return;
-    if (seconds <= 0) {
-      window.location.assign(redirectUrl);
-      return;
+/** The username in a box, with a copy button where the browser allows it. */
+function UsernameBox({ username }: { username: string }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(username);
+      setCopied(true);
+    } catch {
+      setCopied(false); // The name stays selectable by hand.
     }
-    const timer = setTimeout(() => setSeconds((s) => s - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [redirectUrl, seconds]);
+  }
+
+  return (
+    <div className="username-box">
+      <span className="username-value">{username}</span>
+      <button
+        type="button"
+        className="btn ghost"
+        aria-label={t(copied ? "buttons.copied" : "buttons.copyUsername")}
+        onClick={() => void copy()}
+      >
+        {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+      </button>
+    </div>
+  );
+}
+
+/** Final screen: the username to log in with, then the optional passkey
+ * setup, the link to the platform and the login video. */
+export function SuccessScreen({
+  username,
+  platform,
+  passkeyUrl,
+  redirectUrl,
+  loginVideoUrl,
+}: {
+  username: string;
+  platform: string;
+  passkeyUrl?: string;
+  redirectUrl?: string;
+  loginVideoUrl?: string;
+}) {
+  const { t, i18n } = useTranslation();
+  const title = platform ? t("success.titlePlatform", { platform }) : t("success.title");
+  const language = i18n.resolvedLanguage ?? "en";
+  const [passkeyOpened, setPasskeyOpened] = useState(false);
+  const passkeyPending = Boolean(passkeyUrl) && !passkeyOpened;
 
   return (
     <div className="screen fade-in">
@@ -61,16 +107,42 @@ export function SuccessScreen({
         <Check strokeWidth={3} aria-hidden />
       </div>
       <h2>{title}</h2>
-      <p>{t("success.body", { name: displayName })}</p>
-      {redirectUrl && (
-        <>
-          <a className="btn primary" href={redirectUrl}>
-            {t("success.continue")}
+      <div className="screen-block">
+        <p>{t("success.username")}</p>
+        <UsernameBox username={username} />
+      </div>
+      {passkeyUrl && (
+        <div className="screen-block">
+          {/* A new tab keeps the username and the next link on screen. */}
+          <a
+            className={passkeyPending ? "btn primary" : "btn ghost"}
+            href={passkeyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setPasskeyOpened(true)}
+          >
+            <Fingerprint aria-hidden />
+            {t("success.passkey")}
           </a>
-          <p className="field-hint" aria-live="polite">
-            {t("success.redirecting", { seconds })}
-          </p>
-        </>
+          <p className="field-hint">{t("success.passkeyHint")}</p>
+        </div>
+      )}
+      {redirectUrl && (
+        <a className={passkeyPending ? "btn ghost" : "btn primary"} href={redirectUrl}>
+          {t(passkeyPending ? "buttons.later" : "success.continue")}
+        </a>
+      )}
+      {loginVideoUrl && (
+        <details className="login-help">
+          <summary>{t("success.howToLogIn")}</summary>
+          <video
+            src={loginVideoUrl.replace("{lang}", language)}
+            controls
+            muted
+            playsInline
+            preload="none"
+          />
+        </details>
       )}
     </div>
   );

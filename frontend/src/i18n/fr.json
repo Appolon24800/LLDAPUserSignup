@@ -19,7 +19,7 @@
     "username": {
       "label": "Nom d'utilisateur",
       "placeholder": "jean_dupont",
-      "hint": "Rempli à partir de votre nom — modifiez-le si vous préférez."
+      "hint": "Vous vous connecterez avec ce nom d'utilisateur."
     },
     "email": { "label": "Adresse e-mail", "placeholder": "jean.dupont@example.com" },
     "password": {
@@ -60,16 +60,21 @@
     "changePhoto": "Choisir une autre image",
     "addPhoto": "Ajouter une image",
     "showPassword": "Afficher le mot de passe",
-    "hidePassword": "Masquer le mot de passe"
+    "hidePassword": "Masquer le mot de passe",
+    "copyUsername": "Copier le nom d'utilisateur",
+    "copied": "Copié",
+    "logIn": "Se connecter",
+    "later": "Plus tard"
   },
   "code": {
     "checking": "Vérification de votre invitation…",
+    "creating": "Création de votre compte…",
     "validUntil": "Invitation valable"
   },
   "errors": {
     "invalid_code": "Ce code d'invitation est inconnu.",
     "code_expired": "Cette invitation a expiré. Demandez-en une nouvelle.",
-    "code_used": "Cette invitation a déjà été utilisée.",
+    "code_used": "Cette invitation a déjà été utilisée. Si vous avez créé votre compte, vous pouvez vous connecter.",
     "code_revoked": "Cette invitation a été annulée.",
     "code_locked": "Cette invitation est verrouillée après trop de tentatives.",
     "ip_locked": "Trop de tentatives. Patientez un instant puis réessayez.",
@@ -87,12 +92,15 @@
   "success": {
     "title": "Compte créé",
     "titlePlatform": "Compte {{platform}} créé",
-    "body": "Bienvenue {{name}} ! Votre compte est prêt.",
-    "continue": "Continuer",
-    "redirecting": "Redirection automatique dans {{seconds}} s"
+    "username": "Vous vous connectez avec ce nom d'utilisateur :",
+    "passkey": "Activer Face ID ou empreinte",
+    "passkeyHint": "Sur la page suivante, touchez « Ajouter une clé d'accès », puis revenez ici.",
+    "howToLogIn": "Comment me connecter ?",
+    "continue": "Continuer"
   },
   "failure": {
-    "title": "Impossible de créer le compte"
+    "title": "Impossible de créer le compte",
+    "usedTitle": "Invitation déjà utilisée"
   },
   "a11y": {
     "validField": "Valide",

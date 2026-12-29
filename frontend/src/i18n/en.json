@@ -19,7 +19,7 @@
     "username": {
       "label": "Username",
       "placeholder": "jean_dupont",
-      "hint": "Filled in from your name — change it if you prefer."
+      "hint": "You will log in with this username."
     },
     "email": { "label": "Email", "placeholder": "jean.dupont@example.com" },
     "password": {
@@ -60,16 +60,21 @@
     "changePhoto": "Choose another picture",
     "addPhoto": "Add a picture",
     "showPassword": "Show password",
-    "hidePassword": "Hide password"
+    "hidePassword": "Hide password",
+    "copyUsername": "Copy username",
+    "copied": "Copied",
+    "logIn": "Log in",
+    "later": "Later"
   },
   "code": {
     "checking": "Checking your invitation…",
+    "creating": "Creating your account…",
     "validUntil": "Invitation valid"
   },
   "errors": {
     "invalid_code": "This invitation code is unknown.",
     "code_expired": "This invitation has expired. Ask for a new one.",
-    "code_used": "This invitation has already been used.",
+    "code_used": "This invitation has already been used. If you created your account, you can log in.",
     "code_revoked": "This invitation was cancelled.",
     "code_locked": "This invitation is locked after too many attempts.",
     "ip_locked": "Too many attempts. Please wait a moment and try again.",
@@ -87,12 +92,15 @@
   "success": {
     "title": "Account created",
     "titlePlatform": "{{platform}} account created",
-    "body": "Welcome, {{name}}! Your account is ready.",
-    "continue": "Continue",
-    "redirecting": "Automatic redirection in {{seconds}}s"
+    "username": "You log in with this username:",
+    "passkey": "Set up Face ID or fingerprint",
+    "passkeyHint": "On the next page, tap \"Add Passkey\", then come back here.",
+    "howToLogIn": "How do I log in?",
+    "continue": "Continue"
   },
   "failure": {
-    "title": "Could not create the account"
+    "title": "Could not create the account",
+    "usedTitle": "Invitation already used"
   },
   "a11y": {
     "validField": "Valid",

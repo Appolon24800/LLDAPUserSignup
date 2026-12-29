@@ -9,11 +9,18 @@ vi.mock("../api", () => ({
     code: string;
     fieldErrors?: Record<string, string>;
     status?: number;
-    constructor(code: string, status?: number, fieldErrors?: Record<string, string>) {
+    redirectUrl?: string;
+    constructor(
+      code: string,
+      status?: number,
+      fieldErrors?: Record<string, string>,
+      redirectUrl?: string,
+    ) {
       super(code);
       this.code = code;
       this.status = status;
       this.fieldErrors = fieldErrors;
+      this.redirectUrl = redirectUrl;
     }
   },
   validateCode: vi.fn(),
@@ -53,6 +60,19 @@ describe("invitation code handling", () => {
     expect(await screen.findByText(/expired/i)).toBeInTheDocument();
   });
 
+  it("sends the owner of a used invitation to the login page", async () => {
+    setUrl("/register?code=used");
+    mockedValidate.mockRejectedValue(
+      new ApiError("code_used", 400, undefined, "https://portal.example.com/"),
+    );
+    render(<App />);
+    expect(await screen.findByText("Invitation already used")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute(
+      "href",
+      "https://portal.example.com/",
+    );
+  });
+
   it("proceeds to the identity step with a valid code", async () => {
     setUrl("/register?code=good");
     mockedValidate.mockResolvedValue({ valid: true, expires_at: "2030-01-01T00:00:00Z" });
@@ -84,7 +104,7 @@ describe("wizard flow", () => {
   });
 
   it("walks identity -> password -> photo -> success", async () => {
-    mockedRegister.mockResolvedValue("alice");
+    mockedRegister.mockResolvedValue({ username: "alice", passkeyUrl: "" });
     render(<App />);
     await fillIdentity();
     await userEvent.click(screen.getByRole("button", { name: /continue/i }));
@@ -133,14 +153,7 @@ describe("wizard flow", () => {
     expect(username).toHaveValue("eloi_fontaine_jr");
   });
 
-  it("shows the platform name and display name on success", async () => {
-    setUrl("/register?code=good");
-    mockedValidate.mockResolvedValue({
-      valid: true,
-      expires_at: "2030-01-01T00:00:00Z",
-      platform_name: "Acme",
-    });
-    mockedRegister.mockResolvedValue("alice_smith");
+  async function finishWizard() {
     render(<App />);
     await fillIdentity();
     await userEvent.click(screen.getByRole("button", { name: /continue/i }));
@@ -148,51 +161,60 @@ describe("wizard flow", () => {
     await userEvent.type(screen.getByLabelText(/confirm password/i), "Phrase-Harbor7-Velvet");
     await userEvent.click(screen.getByRole("button", { name: /continue/i }));
     await userEvent.click(await screen.findByRole("button", { name: /create my account/i }));
+  }
+
+  it("ends on the username, the passkey setup and the login video", async () => {
+    mockedValidate.mockResolvedValue({
+      valid: true,
+      platform_name: "Acme",
+      redirect_url: "https://portal.example.com/",
+      login_video_url: "/signup/assets/help/login-{lang}.mp4",
+    });
+    mockedRegister.mockResolvedValue({
+      username: "alice_smith",
+      passkeyUrl: "https://id.example.com/lc/ABC",
+    });
+    await finishWizard();
 
     expect(await screen.findByText("Acme account created")).toBeInTheDocument();
-    expect(screen.getByText(/Welcome, Alice Smith!/i)).toBeInTheDocument();
+    expect(screen.getByText("alice_smith")).toBeInTheDocument();
+    expect(screen.queryByText(/Alice Smith/)).toBeNull();
+    expect(screen.getByRole("link", { name: /face id/i })).toHaveAttribute(
+      "href",
+      "https://id.example.com/lc/ABC",
+    );
+    expect(screen.getByRole("link", { name: "Later" })).toHaveAttribute(
+      "href",
+      "https://portal.example.com/",
+    );
+    // Back from the passkey page, the way on is the main button.
+    await userEvent.click(screen.getByRole("link", { name: /face id/i }));
+    expect(screen.getByRole("link", { name: "Continue" })).toHaveClass("primary");
+    expect(screen.queryByRole("link", { name: "Later" })).toBeNull();
+
+    expect(document.querySelector("video")).toHaveAttribute(
+      "src",
+      "/signup/assets/help/login-en.mp4",
+    );
+
+    // setup() keeps its clipboard stub in place after the click.
+    await userEvent.setup().click(screen.getByRole("button", { name: "Copy username" }));
+    expect(await navigator.clipboard.readText()).toBe("alice_smith");
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
   });
 
-  it("redirects after a countdown when the backend provides a redirect_url", async () => {
-    const locationDescriptor = Object.getOwnPropertyDescriptor(window, "location");
-    const assign = vi.fn();
-    Object.defineProperty(window, "location", {
-      value: { ...window.location, assign },
-      writable: true,
-    });
-    try {
-      setUrl("/register?code=good");
-      mockedValidate.mockResolvedValue({
-        valid: true,
-        expires_at: "2030-01-01T00:00:00Z",
-        platform_name: "Acme",
-        redirect_url: "https://chat.example.com/rooms/main",
-      });
-      mockedRegister.mockResolvedValue("alice_smith");
-      render(<App />);
-      await fillIdentity();
-      await userEvent.click(screen.getByRole("button", { name: /continue/i }));
-      await userEvent.type(await screen.findByLabelText(/^password/i), "Phrase-Harbor7-Velvet");
-      await userEvent.type(screen.getByLabelText(/confirm password/i), "Phrase-Harbor7-Velvet");
-      await userEvent.click(screen.getByRole("button", { name: /continue/i }));
-      await userEvent.click(await screen.findByRole("button", { name: /create my account/i }));
+  it("offers only the platform link when there is no passkey link or video", async () => {
+    mockedValidate.mockResolvedValue({ valid: true, redirect_url: "https://portal.example.com/" });
+    mockedRegister.mockResolvedValue({ username: "alice_smith", passkeyUrl: "" });
+    await finishWizard();
 
-      expect(await screen.findByText(/Welcome, Alice Smith!/i)).toBeInTheDocument();
-      const link = screen.getByRole("link", { name: /continue/i });
-      expect(link).toHaveAttribute("href", "https://chat.example.com/rooms/main");
-      expect(screen.getByText(/Automatic redirection in 5s/i)).toBeInTheDocument();
-
-      // Real 5s countdown; the assign spy fires when it elapses.
-      await waitFor(
-        () => expect(assign).toHaveBeenCalledWith("https://chat.example.com/rooms/main"),
-        { timeout: 7000 },
-      );
-    } finally {
-      if (locationDescriptor) {
-        Object.defineProperty(window, "location", locationDescriptor);
-      }
-    }
-  }, 9000);
+    expect(await screen.findByRole("link", { name: "Continue" })).toHaveAttribute(
+      "href",
+      "https://portal.example.com/",
+    );
+    expect(screen.queryByRole("link", { name: /face id/i })).toBeNull();
+    expect(document.querySelector("video")).toBeNull();
+  });
 
   it("shows a failure screen with a translated error", async () => {
     mockedRegister.mockRejectedValue(new ApiError("ldap_error", 502));

@@ -30,17 +30,25 @@ export class ApiError extends Error {
   code: string;
   fieldErrors?: Record<string, string>;
   status?: number;
+  /** Where to log in, sent with a used invitation. */
+  redirectUrl?: string;
 
-  constructor(code: string, status?: number, fieldErrors?: Record<string, string>) {
+  constructor(
+    code: string,
+    status?: number,
+    fieldErrors?: Record<string, string>,
+    redirectUrl?: string,
+  ) {
     super(code);
     this.code = code;
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.redirectUrl = redirectUrl;
   }
 }
 
 interface ErrorBody {
-  error?: { code?: string; field_errors?: Record<string, string> };
+  error?: { code?: string; field_errors?: Record<string, string>; redirect_url?: string };
 }
 
 async function request(path: string, init?: RequestInit): Promise<Record<string, unknown>> {
@@ -64,6 +72,7 @@ async function request(path: string, init?: RequestInit): Promise<Record<string,
       error?.code ?? (res.status >= 500 ? "internal_error" : "unknown"),
       res.status,
       error?.field_errors,
+      error?.redirect_url,
     );
   }
   return body ?? {};
@@ -74,6 +83,7 @@ export interface ValidateCodeResult {
   expires_at?: string;
   platform_name?: string;
   redirect_url?: string;
+  login_video_url?: string;
 }
 
 export async function validateCode(code: string): Promise<ValidateCodeResult> {
@@ -87,6 +97,7 @@ export async function validateCode(code: string): Promise<ValidateCodeResult> {
     expires_at: body.expires_at as string | undefined,
     platform_name: body.platform_name as string | undefined,
     redirect_url: body.redirect_url as string | undefined,
+    login_video_url: body.login_video_url as string | undefined,
   };
 }
 
@@ -98,7 +109,16 @@ export interface RegistrationForm {
   password: string;
 }
 
-export async function register(form: RegistrationForm, photo?: File | null): Promise<string> {
+export interface RegisterResult {
+  username: string;
+  /** One-time PocketID link to add a passkey; empty when unavailable. */
+  passkeyUrl: string;
+}
+
+export async function register(
+  form: RegistrationForm,
+  photo?: File | null,
+): Promise<RegisterResult> {
   const data = new FormData();
   data.set("code", form.code);
   data.set("username", form.username);
@@ -110,5 +130,8 @@ export async function register(form: RegistrationForm, photo?: File | null): Pro
   }
 
   const body = await request("/api/v1/register", { method: "POST", body: data });
-  return String(body.username ?? "");
+  return {
+    username: String(body.username ?? ""),
+    passkeyUrl: String(body.passkey_url ?? ""),
+  };
 }

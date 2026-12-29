@@ -372,6 +372,68 @@ body {
   max-width: 26rem;
 }
 
+/* Groups a line of text with the control it explains. */
+.screen-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+}
+
+.screen .btn {
+  text-decoration: none;
+}
+
+.screen .btn.primary {
+  width: 100%;
+  padding-inline: var(--space-1);
+}
+
+.username-box {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+}
+
+.username-value {
+  flex: 1;
+  min-width: 0;
+  padding-left: 3.5rem; /* balances the copy button, so the name is centered */
+  font-size: 1.25em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.username-box .btn {
+  width: 3.5rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.login-help {
+  width: 100%;
+}
+
+.login-help summary {
+  min-height: 2.75rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.login-help video {
+  display: block;
+  width: min(18rem, 100%);
+  margin: var(--space-2) auto 0;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+}
+
 .spinner {
   width: 3rem;
   height: 3rem;
